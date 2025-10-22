@@ -1,0 +1,6 @@
+fastapi
+pydantic
+python-dotenv
+supabase
+uvicorn[standard]
+websockets
