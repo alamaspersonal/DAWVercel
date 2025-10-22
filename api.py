@@ -2,10 +2,12 @@ from fastapi import FastAPI, Depends, Header, HTTPException
 from pydantic import BaseModel
 from typing import List, Optional, Dict
 from dotenv import load_dotenv
-from supabase import acreate_client, AsyncClient
+from supabase import create_client, Client
 import asyncio
 import json
 import os
+import psycopg2
+
 
 app = FastAPI()
 
@@ -37,14 +39,7 @@ class LogFile(BaseModel):
 
 load_dotenv()
 
-SUPABASE_URL: str = os.environ.get("SUPABASE_URL")
-SUPABASE_KEY: str = os.environ.get("SUPABASE_KEY")
-
-if not SUPABASE_URL or not SUPABASE_KEY:
-    raise ValueError("Supabase URL and Key must be set in environment variables")
-
-
-async def create_supabase():
-  supabase: AsyncClient = await acreate_client(SUPABASE_URL, SUPABASE_KEY)
-  return supabase
-
+# Fetch variables
+SUPABASE_URL: str = os.environ.get("ULR")
+SUPABASE_KEY: str = os.environ.get("KEY")
+supabase = create_client(SUPABASE_URL,SUPABASE_KEY)
