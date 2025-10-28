@@ -97,7 +97,7 @@ Creates a new project entry in the `projects` table.
 ```json
 {
   "name": "My New Track",
-  "owner_id": "1b4e28ba-2fa1-11d2-883f-0016d3cca427",
+  "owner_id": "4f93658a-ad29-46cd-a0cf-74838ee28753",
   "public": true,
   "daw": "Ableton Live",
   "genre": "Electronic",
@@ -132,7 +132,7 @@ curl -X POST "http://127.0.0.1:8000/create-project" \
 -H "Content-Type: application/json" \
 -d '{
   "name": "Collab Synth Project",
-  "owner_id": "550e8400-e29b-41d4-a716-446655440000",
+  "owner_id": "4f93658a-ad29-46cd-a0cf-74838ee28753",
   "public": true,
   "daw": "FL Studio",
   "genre": "Lo-Fi",
