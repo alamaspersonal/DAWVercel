@@ -73,7 +73,7 @@ SUPABASE_KEY=your-supabase-service-role-key
 Start the FastAPI server locally:
 
 ```bash
-uvicorn main:app --reload
+uvicorn api:app --reload
 ```
 
 This will run the server at:
@@ -151,29 +151,11 @@ Expected response:
 
 ---
 
-## 🧪 Testing
-
-To run tests (if configured):
-
-```bash
-pytest
-```
-
----
-
 ## 🛡️ Notes
 
 - Ensure the `projects` table exists in your Supabase schema with matching column names.  
 - All UUIDs must be valid (use `uuid.uuid4()` in Python to generate).  
 - You can extend this API by adding endpoints for commits, branches, and collaborators.
 
----
-
-## 👨‍💻 Author
-
-**Anthony Lamas**  
-CSE 142 – Machine Learning @ UCSC  
-Email: [your-email@example.com]  
-GitHub: [@your-github-handle](https://github.com/your-github-handle)
 
 ---
