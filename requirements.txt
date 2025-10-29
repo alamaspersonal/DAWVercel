@@ -5,3 +5,10 @@ supabase
 uvicorn[standard]
 websockets
 psycopg2
+
+curl -X POST "http://127.0.0.1:8000/get_commit_history/1" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "limit": 50,
+    "offset": 0
+}'

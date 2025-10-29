@@ -25,7 +25,7 @@ def get_supabase_client() -> Client:
     """Returns a Supabase client configured with the Service Role Key."""
     return create_client(SUPABASE_URL, SUPABASE_KEY)
 
-class Project(BaseModel):
+class ProjectEntry(BaseModel):
     """Data received to create a new project and its first branch."""
     name: str
     owner_id: UUID
@@ -43,7 +43,7 @@ class ProjectResponse(BaseModel):
     commit_id: int
     message: str
 
-class Commit(BaseModel):
+class CommitEntry(BaseModel):
     """Data required from the client to create a new commit and its file list."""
     project_id: int
     owner_id: UUID
@@ -52,9 +52,21 @@ class Commit(BaseModel):
 
 class CommitResponse(BaseModel):
     """The successful response for the /commit endpoint."""
+    commit_id: List[CommitEntry]
+    total: int
+    has_more: bool
+
+class CommitHistory(BaseModel):
+    """The successful response for the /commit endpoint."""
     commit_id: int
-    files_recorded: int
     message: str
+    timestamp: datetime
+    author: str
+
+class CommitHistoryResponse(BaseModel):
+    commits: List[CommitHistory]
+    total: int
+    has_more: bool
 
 class Branch(BaseModel):
     """Data received to create a new branch."""
@@ -80,7 +92,7 @@ class FileMap(BaseModel):
     tags=["Project Management"]
 )
 async def create_project_entry(
-    project_data: Project,
+    project_data: ProjectEntry,
     supabase: Client = Depends(get_supabase_client)
 ):
     try:
@@ -128,7 +140,7 @@ async def create_project_entry(
             "success": True,
             "project_id": new_project_id,
             "branch_id": new_branch_id,
-            "message": "Project Initialized Successfully"
+            "message": "Project and Branch Initialized Successfully"
         }
 
     except Exception as e:
@@ -138,21 +150,113 @@ async def create_project_entry(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Failed to insert project file: {e}"
         )
-    
-"""
+
 @app.post(
-    "/commit/{project_id}",
+    "/commit",
     status_code=status.HTTP_201_CREATED,
     tags=["Commit Management"]
 )
 async def commit_entry(
-    commit_data: Commit,
+    commit_data: CommitEntry,
     supabase: Client = Depends(get_supabase_client)
 ):
     try:
-        insert_data = {
+        insert_commit = {
             "project_id": commit_data.project_id,
             "owner_id": str(commit_data.owner_id),
             "message": commit_data.message,
+            "branch_id": commit_data.branch_id
         }
-"""
+
+        commit_response = supabase.table("commits").insert(
+            insert_commit, 
+            returning="representation"
+        ).execute()
+
+        if not commit_response.data:
+            raise ValueError("Supabase failed to return the new commit ID.")
+            
+        new_commit_id = commit_response.data[0]['id']
+
+        return {
+            "success": True,
+            "commit_id": new_commit_id,
+            "message": "Commit Initialized Successfully"
+        }
+
+    except Exception as e:
+        print(f"Error inserting commit file: {e}")
+        # Return a 400 Bad Request if validation or foreign key constraints fail
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Failed to insert commit file: {e}"
+        )
+    
+#Helper Function
+def get_total_count(branch_id: str, supabase: Client = Depends(get_supabase_client)) -> int:
+    """Helper to get the total count of commits for a given branch_id."""
+    try:
+        response = supabase.table("commits").select("*", count="exact").eq("branch_id", branch_id).limit(0).execute()
+        return response.count if response.count is not None else 0
+    except Exception as e:
+        # Log the error and raise an HTTPException for the API
+        print(f"Error fetching total count from Supabase: {e}")
+        raise HTTPException(status_code=500, detail="Database error while counting records")
+
+@app.get(
+    "/get_commit_history/{branch_id}",
+    response_model=CommitHistoryResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Commit Management"]
+)
+async def commit_history(
+    branch_id: int,
+    limit: int = 50,
+    offset: int = 0,
+    supabase: Client = Depends(get_supabase_client)
+):
+    range_start = offset
+    range_end = offset + limit - 1
+
+    try:
+        total_count = get_total_count(branch_id, supabase)
+        
+        # If there are no commits, return an empty list immediately
+        if total_count == 0:
+            return CommitHistoryResponse(commits=[], total=0, has_more=False)
+
+        response = (
+            supabase.table("commits")
+            .select("id, message, timestamp, owner_id")
+            .eq("branch_id", branch_id)
+            .order("timestamp", desc=True)
+            .range(range_start, range_end) # Apply pagination
+            .execute()
+        )
+
+        commits_data = response.data
+
+        formatted_commits = [
+            CommitHistory(
+                commit_id = c['id'],
+                message = c['message'],
+                timestamp = c['timestamp'],
+                author = c['owner_id']
+            )
+            for c in commits_data
+        ]
+
+        # 3. Get total count for pagination metadata
+        has_more = (offset + len(commits_data)) < total_count
+
+        return CommitHistoryResponse(
+            commits=formatted_commits,
+            total=total_count,
+            has_more=has_more
+        )
+    except HTTPException as e:
+        # Re-raise exceptions from the helper function
+        raise e
+    except Exception as e:
+        print(f"An unexpected error occurred: {e}")
+        raise HTTPException(status_code=500, detail=f"Internal Server Error: {e}")
