@@ -6,7 +6,10 @@ from supabase import create_client, Client
 from uuid import UUID
 from datetime import datetime
 import os
-
+from api_models import (
+    BranchDetail, Project, ProjectEntry, ProjectResponse, 
+    CommitEntry, CommitResponse, CommitHistory, CommitHistoryResponse
+)
 
 app = FastAPI()
 
@@ -25,67 +28,11 @@ def get_supabase_client() -> Client:
     """Returns a Supabase client configured with the Service Role Key."""
     return create_client(SUPABASE_URL, SUPABASE_KEY)
 
-class ProjectEntry(BaseModel):
-    """Data received to create a new project and its first branch."""
-    name: str
-    owner_id: UUID
-    public: bool
-    daw: str
-    genre: Optional[str]
-    description: Optional[str]
-    bpm: Optional[float]
-    key: Optional[str]
+"""
+Project Management Endpoints
+"""
 
-class ProjectResponse(BaseModel):
-    """The successful response containing the IDs of the created entities."""
-    project_id: int
-    branch_id: int
-    commit_id: int
-    message: str
-
-class CommitEntry(BaseModel):
-    """Data required from the client to create a new commit and its file list."""
-    project_id: int
-    owner_id: UUID
-    message: str
-    branch_id: int
-
-class CommitResponse(BaseModel):
-    """The successful response for the /commit endpoint."""
-    commit_id: List[CommitEntry]
-    total: int
-    has_more: bool
-
-class CommitHistory(BaseModel):
-    """The successful response for the /commit endpoint."""
-    commit_id: int
-    message: str
-    timestamp: datetime
-    author: str
-
-class CommitHistoryResponse(BaseModel):
-    commits: List[CommitHistory]
-    total: int
-    has_more: bool
-
-class Branch(BaseModel):
-    """Data received to create a new branch."""
-    project_id: int
-    public: bool
-    user_created: UUID
-    name: str
-
-class Collaborator(BaseModel):
-    proj_id: int
-    user_id: UUID
-    role: str
-
-class FileMap(BaseModel):
-    """Represents a single file and its content hash (for the 'files' table)."""
-    name: str # The path/name of the file
-    hash: str # The content-addressable storage hash
-    commit_id: int
-
+#Endpoint for initializing a project that also creates a main branch
 @app.post(
     "/create-project",
     status_code=status.HTTP_201_CREATED,
@@ -150,7 +97,88 @@ async def create_project_entry(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Failed to insert project file: {e}"
         )
+    
+#Get Project with project id
+@app.get(
+    "/get_project/{project_id}",
+    status_code=status.HTTP_201_CREATED,
+    tags=["Commit Management"]
+)
+async def get_project(
+    project_id: int,
+    supabase: Client = Depends(get_supabase_client)
+):
+    try:
+        # Fetch Project Metadata
+        project_response = (
+            supabase.table("projects")
+            .select("id, name, genre, daw, public, description, bpm, key, owner_id")
+            .eq("id", project_id)
+            .limit(1)
+            .execute()
+        )
 
+        if not project_response.data:
+            raise HTTPException(status_code=404, detail=f"Project with ID {project_id} not found.")
+
+        project_data = project_response.data[0]
+        
+        # Fetch Project Branches
+        branches_response = (
+            supabase.table("branches")
+            .select("id, name") 
+            .eq("project_id", project_id)
+            .order("created_at", desc=False)
+            .execute()
+        )
+        
+        set_branches = branches_response.data if branches_response.data else []
+        final_branches = []
+
+        # Iterate over branches and fetch all commits using the commit_history function
+        for branch_data in set_branches:
+            branch_id = branch_data['id']
+            branch_name = branch_data['name']
+
+            commit_response = await commit_history(
+                branch_id=branch_id,
+                limit=1000000, # Large limit to fetch full history
+                offset=0,
+                supabase=supabase 
+            )
+            
+            commit_history_list = commit_response.commits
+
+            # Construct the new BranchDetail object
+            final_branches.append(
+                BranchDetail(
+                    name=branch_name,
+                    commits=commit_history_list
+                )
+            )
+        
+        # Return as Project
+        return Project(
+            **project_data,
+            branches=final_branches
+        )
+
+    except HTTPException as e:
+        raise e
+    except Exception as e:
+        print(f"Error retrieving project data: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Internal Server Error: Failed to retrieve project {project_id}"
+        )
+
+
+"""
+Commit Management Function
+"""
+
+
+#Endpoint for adding a commit to 'commits' table
 @app.post(
     "/commit",
     status_code=status.HTTP_201_CREATED,
@@ -192,7 +220,7 @@ async def commit_entry(
             detail=f"Failed to insert commit file: {e}"
         )
     
-#Helper Function
+#Helper Function that gets total number of commits
 def get_total_count(branch_id: str, supabase: Client = Depends(get_supabase_client)) -> int:
     """Helper to get the total count of commits for a given branch_id."""
     try:
