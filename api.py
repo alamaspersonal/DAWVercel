@@ -227,7 +227,7 @@ async def get_project_by_user(
                     last_updated=latest_timestamp
                 )
             )
-            
+
         return UserProjectsResponse(projects=projects_with_commits)
 
     except HTTPException as e:
@@ -243,7 +243,7 @@ async def get_project_by_user(
 @app.get(
     "/get_project/{project_id}",
     status_code=status.HTTP_201_CREATED,
-    tags=["Commit Management"]
+    tags=["Project Management"]
 )
 async def get_project(
     project_id: int,
@@ -331,16 +331,29 @@ async def commit_entry(
     supabase: Client = Depends(get_supabase_client)
 ):
     try:
+        branch_response = (
+            supabase.table("branches")
+            .select("id")
+            .eq("name", branch_name)
+            .eq("project_id", commit_data.project_id)
+            .execute()
+        )
+
+        branch_id = None
+        if(branch_response):
+            branch_id = branch_response.data[0]["id"]
+        else:
+            raise HTTPException(status_code=404, detail=f"BranchID not Found")
+
         insert_commit = {
             "project_id": commit_data.project_id,
             "owner_id": str(commit_data.owner_id),
             "message": commit_data.message,
-            "branch_id": commit_data.branch_id,
-            "branch_name": branch_name
+            "branch_id": branch_id
         }
 
         commit_response = supabase.table("commits").insert(
-            insert_commit, 
+            insert_commit,
             returning="representation"
         ).execute()
 

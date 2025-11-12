@@ -70,8 +70,8 @@ class CommitEntry(BaseModel):
     project_id: int
     owner_id: UUID
     message: str
-    branch_id: int
-    file_hashes: List[FileMap]
+    branch_name: str
+    #file_hashes: List[FileMap]
 
 class CommitResponse(BaseModel):
     """The successful response for the /commit endpoint."""
