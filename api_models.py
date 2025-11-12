@@ -13,10 +13,10 @@ class ProjectEntry(BaseModel):
     owner_id: UUID
     public: bool
     daw: str
-    genre: Optional[str]
-    description: Optional[str]
-    bpm: Optional[float]
-    key: Optional[str]
+    genre: Optional[str] = None
+    description: Optional[str] = None
+    bpm: Optional[float] = None
+    key: Optional[str] = None
 
 class Project(BaseModel):
     """Project model that mirrors table in Supabase and includes branches."""
@@ -32,6 +32,7 @@ class Project(BaseModel):
     bpm: Optional[float]
     key: Optional[str]
     branches: List[BranchDetail] = [] # Note: Relies on BranchDetail being defined first
+
 
 class ProjectResponse(BaseModel):
     """The successful response containing the IDs of the created entities."""

@@ -57,7 +57,7 @@ async def create_project_entry(
         
         # Project input to table
         project_response = supabase.table("projects").insert(
-            insert_project, 
+            insert_project,
             returning="representation"
         ).execute()
 
