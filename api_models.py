@@ -70,6 +70,7 @@ class CommitEntry(BaseModel):
     project_id: int
     owner_id: UUID
     message: str
+    branch_name: str
     #file_hashes: List[FileMap]
 
 class CommitResponse(BaseModel):

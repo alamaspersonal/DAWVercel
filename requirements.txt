@@ -6,4 +6,11 @@ uvicorn[standard]
 websockets
 psycopg2
 
-curl -X GET 'http://localhost:8000/projects_owner/4f93658a-ad29-46cd-a0cf-74838ee28753'
+curl -X POST 'http://localhost:8000/commit' \
+-H 'Content-Type: application/json' \
+-d '{
+    "project_id": 15,
+    "owner_id": "4f93658a-ad29-46cd-a0cf-74838ee28753",
+    "message": "Update README with installation instructions",
+    "branch_name": "main"
+}'
