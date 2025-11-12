@@ -7,7 +7,7 @@ from uuid import UUID
 from datetime import datetime
 import os
 from api_models import (
-    BranchDetail, Project, ProjectEntry, ProjectResponse, 
+    BranchDetail, Project, ProjectEntry, ProjectResponse, UserProject, UserProjectsResponse,
     CommitEntry, CommitResponse, CommitHistory, CommitHistoryResponse
 )
 
@@ -97,7 +97,148 @@ async def create_project_entry(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Failed to insert project file: {e}"
         )
+
+#Get Projects under Owner ID
+@app.get(
+    "/projects_owner/{owner_id}",
+    status_code=status.HTTP_201_CREATED,
+    tags=["Commit Management"],
+    response_model=UserProjectsResponse
+)
+async def get_project_by_owner(
+    owner_id: str,
+    supabase: Client = Depends(get_supabase_client)
+):
+    try:
+        project_response = (
+                supabase.table("projects")
+                .select("id, name, created_at")
+                .eq("owner_id", owner_id)
+                .execute()
+            )
+
+        if not project_response.data:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, 
+                detail=f"No projects found for owner ID {owner_id}."
+            )
+
+        projects_with_commits = []
+            
+        for project in project_response.data:
+            project_id = project['id']
+            project_name = project['name']
+
+            commit_response = (
+                supabase.table("commits")
+                .select("timestamp")
+                .eq("project_id", project_id)
+                .order("timestamp", desc=True)
+                .limit(1)
+                .execute()
+            )
+
+            latest_timestamp = project['created_at']
+            if commit_response.data:
+                latest_timestamp = commit_response.data[0]['timestamp']
+            
+            projects_with_commits.append(
+                UserProject(
+                    project_id=project_id,
+                    project_name=project_name,
+                    role="owner",
+                    last_updated=latest_timestamp
+                )
+            )
+
+        return UserProjectsResponse(projects=projects_with_commits)
+
+    except HTTPException as e:
+        raise e
+    except Exception as e:
+        print(f"Error retrieving project data: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Internal Server Error: Failed to retrieve project for user"
+        )
     
+
+#Get Projects under User ID collaborator
+@app.get(
+    "/shared_projects/{user_id}",
+    status_code=status.HTTP_201_CREATED,
+    tags=["Commit Management"],
+    response_model=UserProjectsResponse
+)
+async def get_project_by_user(
+    user_id: str,
+    supabase: Client = Depends(get_supabase_client)
+):
+    try:
+        collaborators_response = (
+                supabase.table("collaborators")
+                .select("proj_id, role")
+                .eq("user_id", user_id)
+                .execute()
+            )
+
+        if not collaborators_response.data:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, 
+                detail=f"No projects found for collaborator."
+            )
+
+        projects_with_commits = []
+            
+        for collaborator in collaborators_response.data:
+            project_id = collaborator['proj_id']
+            user_id = collaborator['user_id']
+            role = collaborator['role']
+
+            project_response = (
+                supabase.table("project")
+                .select("name, created_at")
+                .eq("id", project_id)
+                .limit(1)
+                .execute()
+            )
+
+            if project_response.data:
+                project_name = project_response.data[0]['name']
+
+            commit_response = (
+                supabase.table("commits")
+                .select("timestamp")
+                .eq("project_id", project_id)
+                .order("timestamp", desc=True)
+                .limit(1)
+                .execute()
+            )
+
+            latest_timestamp = project_response.data[0]['created_at']
+            if commit_response.data:
+                latest_timestamp = commit_response.data[0]['timestamp']
+            
+            projects_with_commits.append(
+                UserProject(
+                    project_id=project_id,
+                    project_name=project_name,
+                    role=role,
+                    last_updated=latest_timestamp
+                )
+            )
+            
+        return UserProjectsResponse(projects=projects_with_commits)
+
+    except HTTPException as e:
+        raise e
+    except Exception as e:
+        print(f"Error retrieving project data: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Internal Server Error: Failed to retrieve project for user"
+        )
+
 #Get Project with project id
 @app.get(
     "/get_project/{project_id}",
@@ -180,11 +321,12 @@ Commit Management Function
 
 #Endpoint for adding a commit to 'commits' table
 @app.post(
-    "/commit",
+    "/commit/{branch_name}",
     status_code=status.HTTP_201_CREATED,
     tags=["Commit Management"]
 )
 async def commit_entry(
+    branch_name: str,
     commit_data: CommitEntry,
     supabase: Client = Depends(get_supabase_client)
 ):
@@ -193,7 +335,8 @@ async def commit_entry(
             "project_id": commit_data.project_id,
             "owner_id": str(commit_data.owner_id),
             "message": commit_data.message,
-            "branch_id": commit_data.branch_id
+            "branch_id": commit_data.branch_id,
+            "branch_name": branch_name
         }
 
         commit_response = supabase.table("commits").insert(

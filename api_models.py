@@ -35,11 +35,18 @@ class Project(BaseModel):
 
 class ProjectResponse(BaseModel):
     """The successful response containing the IDs of the created entities."""
-    project_id: int
+    project_id: int = Field(alias="id")
     branch_id: int
-    # Note: Removed commit_id, as it's not generated in create-project endpoint logic
     message: str
 
+class UserProject(BaseModel):
+    project_id: int
+    project_name: str
+    role: str
+    last_updated: str
+
+class UserProjectsResponse(BaseModel):
+    projects: List[UserProject]
 
 # --- Branch Data Models ---
 
@@ -64,6 +71,7 @@ class CommitEntry(BaseModel):
     owner_id: UUID
     message: str
     branch_id: int
+    file_hashes: List[FileMap]
 
 class CommitResponse(BaseModel):
     """The successful response for the /commit endpoint."""
@@ -97,6 +105,5 @@ class Collaborator(BaseModel):
 
 class FileMap(BaseModel):
     """Represents a single file and its content hash (for the 'files' table)."""
-    name: str # The path/name of the file
+    path: str # The path/name of the file
     hash: str # The content-addressable storage hash
-    commit_id: int
