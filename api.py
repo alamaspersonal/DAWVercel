@@ -321,12 +321,11 @@ Commit Management Function
 
 #Endpoint for adding a commit to 'commits' table
 @app.post(
-    "/commit/{branch_name}",
+    "/commit",
     status_code=status.HTTP_201_CREATED,
     tags=["Commit Management"]
 )
 async def commit_entry(
-    branch_name: str,
     commit_data: CommitEntry,
     supabase: Client = Depends(get_supabase_client)
 ):
@@ -334,7 +333,7 @@ async def commit_entry(
         branch_response = (
             supabase.table("branches")
             .select("id")
-            .eq("name", branch_name)
+            .eq("name", commit_data.branch_name)
             .eq("project_id", commit_data.project_id)
             .execute()
         )
