@@ -117,9 +117,3 @@ class FileMap(BaseModel):
     """Represents a single file and its content hash (for the 'files' table)."""
     path: str # The path/name of the file
     hash: str # The content-addressable storage hash
-
-class FileUpload(BaseModel):
-    """Represents a single file and its content hash (for the 'files' table)."""
-    path: str # The path/name of the file
-    hash: str # The content-addressable storage hash
-    presigned_url: HttpUrl
