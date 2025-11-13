@@ -5,3 +5,22 @@ supabase
 uvicorn[standard]
 websockets
 psycopg2
+
+curl -X POST "http://localhost:8000/commit" \
+     -H "Content-Type: application/json" \
+     -d '{
+         "project_id": 9,
+         "owner_id": "4f93658a-ad29-46cd-a0cf-74838ee28753",
+         "message": "Implement user authentication and fix bug in file loading.",
+         "branch_name": "main",
+         "file_hashes": [
+             {
+                 "path": "src/main.py",
+                 "hash": "c987654321fedcba0987654321fedcba"
+             },
+             {
+                 "path": "config/config.json",
+                 "hash": "f0e9d8c7b6a543210f0e9d8c7b6a5432"
+             }
+         ]
+     }'

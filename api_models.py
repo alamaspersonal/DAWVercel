@@ -3,7 +3,8 @@ from typing import List, Optional
 from pydantic import BaseModel
 from uuid import UUID
 from datetime import datetime
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, HttpUrl
+import urllib
 
 # --- Project Data Models ---
 
@@ -72,7 +73,7 @@ class CommitEntry(BaseModel):
     owner_id: UUID
     message: str
     branch_name: str
-    #file_hashes: List[FileMap]
+    file_hashes: List[FileMap]
 
 class CommitResponse(BaseModel):
     """The successful response for the /commit endpoint."""
@@ -116,3 +117,9 @@ class FileMap(BaseModel):
     """Represents a single file and its content hash (for the 'files' table)."""
     path: str # The path/name of the file
     hash: str # The content-addressable storage hash
+
+class FileUpload(BaseModel):
+    """Represents a single file and its content hash (for the 'files' table)."""
+    path: str # The path/name of the file
+    hash: str # The content-addressable storage hash
+    presigned_url: HttpUrl

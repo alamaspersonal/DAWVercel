@@ -6,10 +6,13 @@ from supabase import create_client, Client
 from uuid import UUID
 from datetime import datetime
 import os
+from urllib.parse import quote
+from botocore.client import Config
 from api_models import (
     BranchDetail, Project, ProjectEntry, ProjectResponse, UserProject, UserProjectsResponse,
     CommitEntry, CommitResponse, CommitHistory, CommitHistoryResponse,
-    Collaborator, CollaboratorInfo, CollaboratorResponse
+    Collaborator, CollaboratorInfo, CollaboratorResponse,
+    FileMap, FileUpload
 )
 
 app = FastAPI()
@@ -362,10 +365,47 @@ async def commit_entry(
             
         new_commit_id = commit_response.data[0]['id']
 
+        files_to_upload = []
+        bucket_name = "hashes"
+        expiration_seconds = 60
+
+        for file in commit_data.file_hashes:
+
+            insert_file = {
+                "path": file.path,
+                "hash": file.hash,
+                "commit_id": new_commit_id
+            }
+            
+            in_files = (
+                supabase.table("files")
+                .select("hash, path")
+                .eq("hash", file.hash)
+                .execute()
+            )
+
+            #If the hash is already in storage
+            if not in_files.data:
+
+                files_to_upload.append(
+                    FileMap(
+                        path=file.path,
+                        hash=file.hash,
+                    )
+                )
+
+            file_response = supabase.table("files").insert(
+                insert_file,
+                returning="representation"
+            ).execute()
+
+            if not file_response.data:
+                raise ValueError("Supabase failed to return the new file.")
+
         return {
             "success": True,
             "commit_id": new_commit_id,
-            "message": "Commit Initialized Successfully"
+            "files_to_upload": files_to_upload
         }
 
     except Exception as e:
@@ -517,13 +557,13 @@ async def get_collabs(
 
             user_response = (
                 supabase.table("users")
-                .select("name")
+                .select("username")
                 .eq("id", user_id)
                 .limit(1)
                 .execute()
             )
 
-            username = user_response.data[0]['name']
+            username = user_response.data[0]['username']
             
             collaborators.append(
                 CollaboratorInfo(
