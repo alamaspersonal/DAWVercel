@@ -8,7 +8,8 @@ from datetime import datetime
 import os
 from api_models import (
     BranchDetail, Project, ProjectEntry, ProjectResponse, UserProject, UserProjectsResponse,
-    CommitEntry, CommitResponse, CommitHistory, CommitHistoryResponse
+    CommitEntry, CommitResponse, CommitHistory, CommitHistoryResponse,
+    Collaborator, CollaboratorInfo, CollaboratorResponse
 )
 
 app = FastAPI()
@@ -437,6 +438,103 @@ async def commit_history(
             total=total_count,
             has_more=has_more
         )
+    except HTTPException as e:
+        # Re-raise exceptions from the helper function
+        raise e
+    except Exception as e:
+        print(f"An unexpected error occurred: {e}")
+        raise HTTPException(status_code=500, detail=f"Internal Server Error: {e}")
+    
+
+# Collaborator Endpoints
+    
+#Add collaborator
+    
+@app.post(
+    "/add_collaborator/{project_id}",
+    status_code=status.HTTP_201_CREATED,
+    tags=["Collaborator Management"]
+)
+async def add_collab(
+    project_id: int,
+    collab: Collaborator,
+    supabase: Client = Depends(get_supabase_client)
+):
+    try:
+
+        insert_collab = {
+            "proj_id": collab.proj_id,
+            "user_id": str(collab.user_id),
+            "role": collab.role,
+        }
+
+        collab_response = supabase.table("collaborators").insert(
+            insert_collab,
+            returning="representation"
+        ).execute()
+
+        if not collab_response.data:
+            raise ValueError("Supabase failed to add Collaborator.")
+
+        return {
+            "success": True,
+            "message": "Project shared successfully"
+        }
+
+    except Exception as e:
+        print(f"Error inserting commit file: {e}")
+        # Return a 400 Bad Request if validation or foreign key constraints fail
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Failed to insert commit file: {e}"
+        )
+
+
+#Get Collaborators
+@app.get(
+    "/get_collaborators/{project_id}",
+    response_model=CollaboratorResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Collaborator Management"]
+)
+async def get_collabs(
+    project_id: int,
+    supabase: Client = Depends(get_supabase_client)
+):
+    try:
+        collab_response = (
+            supabase.table("collaborators")
+            .select("user_id, role")
+            .eq("proj_id", project_id)
+            .execute()
+        )
+
+        collaborators = []
+            
+        for collaborator in collab_response.data:
+            user_id = collaborator['user_id']
+            role = collaborator['role']
+
+            user_response = (
+                supabase.table("users")
+                .select("name")
+                .eq("id", user_id)
+                .limit(1)
+                .execute()
+            )
+
+            username = user_response.data[0]['name']
+            
+            collaborators.append(
+                CollaboratorInfo(
+                    user_id=user_id,
+                    username=username,
+                    role=role
+                )
+            )
+
+        return CollaboratorResponse(collaborators=collaborators)
+            
     except HTTPException as e:
         # Re-raise exceptions from the helper function
         raise e

@@ -101,6 +101,14 @@ class Collaborator(BaseModel):
     user_id: UUID
     role: str
 
+class CollaboratorInfo(BaseModel):
+    user_id: UUID
+    username: str
+    role: str
+
+class CollaboratorResponse(BaseModel):
+    collaborators: List[CollaboratorInfo]
+
 
 # --- Filemap Data Models ---
 
