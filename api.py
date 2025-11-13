@@ -486,7 +486,7 @@ async def add_collab(
         # Return a 400 Bad Request if validation or foreign key constraints fail
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Failed to insert commit file: {e}"
+            detail=f"Failed to add collaborator: {e}"
         )
 
 
